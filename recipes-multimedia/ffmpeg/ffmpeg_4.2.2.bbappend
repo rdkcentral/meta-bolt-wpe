@@ -1,0 +1,5 @@
+DEPENDS:append = " x264 "
+EXTRA_OECONF:remove = "--disable-libx264"
+EXTRA_OECONF:remove = "--disable-gpl"
+EXTRA_OECONF:append = " --enable-libx264"
+EXTRA_OECONF:append = " --enable-gpl"
