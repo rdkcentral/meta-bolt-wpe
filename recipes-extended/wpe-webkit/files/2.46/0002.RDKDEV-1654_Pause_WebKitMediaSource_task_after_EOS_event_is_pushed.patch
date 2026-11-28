@@ -1,0 +1,36 @@
+commit c16f83785d7b66f3e0fdb391dbd378110e658303
+Author: Andrzej Surdej <Andrzej_Surdej@comcast.com>
+Date:   Wed Sep 23 14:24:01 2026
+
+    [GStreamer][MSE] Pause WebKitMediaSource task after EOS event is pushed
+    
+    Pushing any data after an EOS event results in failures that trigger a playback error.
+    The only way to unblock data pushing is to flush the GStreamer pipeline.
+    
+    The best way to ensure that no data is pushed into the pipeline is to pause the WebKitMediaSource pad task.
+    The task will be resumed after a flush.
+    
+    The flush is expected to come from the JS application. In the worst case,
+    HTMLMediaElement will seek back to position 0 when playback is restored with a play request
+    without a position adjustment (while in the ended state).
+    
+    Reopening the MediaSource during active playback and appending new data to SourceBuffers
+    will still result in an EOS message when the old duration is reached.
+    However, no playback error will be triggered.
+
+diff --git a/Source/WebCore/platform/graphics/gstreamer/mse/WebKitMediaSourceGStreamer.cpp b/Source/WebCore/platform/graphics/gstreamer/mse/WebKitMediaSourceGStreamer.cpp
+index 90a17aba2a75..67c35a8ebd38 100644
+--- a/Source/WebCore/platform/graphics/gstreamer/mse/WebKitMediaSourceGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/mse/WebKitMediaSourceGStreamer.cpp
+@@ -643,9 +643,8 @@ static void webKitMediaSrcLoop(void* userData)
+             GST_DEBUG_OBJECT(pad, "Pushed event was not handled: %" GST_PTR_FORMAT, event.get());
+ 
+         if (isEOS) {
+-            DataMutexLocker streamingMembersAfterEOS { stream->streamingMembersDataMutex };
+-            GST_INFO_OBJECT(pad, "EOS pushed, resetting wasStreamStartSent to allow re-sending STREAM_START.");
+-            streamingMembersAfterEOS->wasStreamStartSent = false;
++            GST_INFO_OBJECT(pad, "EOS pushed, pausing pad task.");
++            gst_pad_pause_task(pad);
+         }
+     } else
+         ASSERT_NOT_REACHED();
