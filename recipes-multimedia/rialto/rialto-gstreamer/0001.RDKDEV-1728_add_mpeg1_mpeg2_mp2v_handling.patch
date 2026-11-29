@@ -1,0 +1,46 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sat, 28 Nov 2026 20:54:33 +0200
+Subject: RDKDEV-1728 add mpeg1, mpeg2 & mp2v handling
+
+---
+ source/GStreamerMSEUtils.cpp             |    2 ++
+ source/PullModeVideoPlaybackDelegate.cpp |   13 +++++++++++++
+ 2 files changed, 15 insertions(+)
+
+Index: git/source/GStreamerMSEUtils.cpp
+===================================================================
+--- git.orig/source/GStreamerMSEUtils.cpp
++++ git/source/GStreamerMSEUtils.cpp
+@@ -41,6 +41,8 @@ bool rialto_mse_sink_setup_supported_cap
+          {"audio/b-wav", {"audio/b-wav"}},
+          {"audio/x-flac", {"audio/x-flac"}},
+          {"audio/x-raw", {"audio/x-raw"}},
++         {"video/mp2v", {"video/mpeg, mpegversion=1, parsed=(boolean)true", "video/mpeg, mpegversion=2, parsed=(boolean)true"}},
++         {"video/mpeg", {"video/mpeg, mpegversion=1, parsed=(boolean)true"}},
+          {"video/h264", {"video/x-h264"}},
+          {"video/h265", {"video/x-h265"}},
+          {"video/x-av1", {"video/x-av1"}},
+Index: git/source/PullModeVideoPlaybackDelegate.cpp
+===================================================================
+--- git.orig/source/PullModeVideoPlaybackDelegate.cpp
++++ git/source/PullModeVideoPlaybackDelegate.cpp
+@@ -480,6 +480,19 @@ PullModeVideoPlaybackDelegate::createMed
+                                                                                                        format, codecData);
+             }
+         }
++        else if (g_str_has_prefix(strct_name, "video/mpeg")) {
++           GST_INFO_OBJECT(m_sink, "caps: %" GST_PTR_FORMAT, caps);
++            gint mpegversion{0};
++            gst_structure_get_int(structure, "mpegversion", &mpegversion);
++            if (1 == mpegversion || 2 == mpegversion)
++            {
++                mimeType = "video/mpeg";
++            }
++            else
++            {
++                mimeType = "audio/mp4";
++            }
++        }
+         else
+         {
+             mimeType = strct_name;

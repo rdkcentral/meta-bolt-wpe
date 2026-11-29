@@ -1,0 +1,227 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sat, 28 Nov 2026 20:54:33 +0200
+Subject: RDKDEV-1654 crash when running mvt play/pause/seek in loop
+
+it was shown in log that it is possible to call FlushAndDataSynchronizer API 
+before addSource happens whilst sourceId is still unknown (-1). due to array
+access to m_sourceStates in FlushAndDataSynchronizer sourceId indiscriminetly
+will get added to the map.
+
+from this point a variety of effects is possible. such additional and invalid
+source will never change state. thus when checked in waitIfRequired may cause
+a deadlock. deadlock here may also occur when data queue is full and push
+wasn't called. in such a case stream close which will occur when in another
+thread there's an active wait will cause FlushAndDataSynchronizer to be
+destroyed and in turn will crash the app.
+
+this patch adds checking for added sources in all methods which encloses
+sourceId lifetime. additional conditional is added to stop object destruction
+until all threads are out of waitIfRequired.
+
+---
+ source/FlushAndDataSynchronizer.cpp |  102 ++++++++++++++++++++++++++----------
+ source/FlushAndDataSynchronizer.h   |    9 ++-
+ 2 files changed, 82 insertions(+), 29 deletions(-)
+
+Index: git/source/FlushAndDataSynchronizer.cpp
+===================================================================
+--- git.orig/source/FlushAndDataSynchronizer.cpp
++++ git/source/FlushAndDataSynchronizer.cpp
+@@ -24,73 +24,123 @@
+ 
+ #define GST_CAT_DEFAULT rialtoGStreamerCat
+ 
++FlushAndDataSynchronizer::~FlushAndDataSynchronizer()
++{
++    std::unique_lock lock(m_mutex);
++    auto isAnySourceWaiting = [&]()
++    {
++        return std::any_of(m_sourceStates.begin(), m_sourceStates.end(),
++                           [](const auto &state) { return state.second.waiting; });
++    };
++    if (isAnySourceWaiting())
++    {
++        GST_INFO("destroy on active wait");
++        m_closing = true;
++        m_cv.notify_all();
++        m_cc.wait(lock, isAnySourceWaiting);
++    }
++}
++
+ void FlushAndDataSynchronizer::addSource(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    m_sourceStates[sourceId] = {FlushState::IDLE, DataState::NO_DATA};
+-    GST_INFO("Added source %d to FlushAndDataSynchronizer", sourceId);
++    m_sourceStates[sourceId] = {FlushState::IDLE, DataState::NO_DATA, false};
++    GST_INFO("added source %d", sourceId);
+ }
+ 
+ void FlushAndDataSynchronizer::removeSource(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    m_sourceStates.erase(sourceId);
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    m_sourceStates.erase(it);
+     m_cv.notify_all();
+-    GST_INFO("Removed source %d from FlushAndDataSynchronizer", sourceId);
++    GST_INFO("removed source %d", sourceId);
+ }
+ 
+ void FlushAndDataSynchronizer::notifyFlushStarted(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    m_sourceStates[sourceId].flushState = FlushState::FLUSHING;
+-    m_sourceStates[sourceId].dataState = DataState::NO_DATA;
+-    GST_INFO("FlushAndDataSynchronizer: Flush started for source %d", sourceId);
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    it->second.flushState = FlushState::FLUSHING;
++    it->second.dataState = DataState::NO_DATA;
++    GST_INFO("flush started for source %d", sourceId);
+ }
+ 
+ void FlushAndDataSynchronizer::notifyFlushCompleted(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    m_sourceStates[sourceId].flushState = FlushState::FLUSHED;
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    it->second.flushState = FlushState::FLUSHED;
+     m_cv.notify_all();
+-    GST_INFO("FlushAndDataSynchronizer: Flush completed for source %d", sourceId);
++    GST_INFO("flush completed for source %d", sourceId);
+ }
+ 
+ void FlushAndDataSynchronizer::notifyDataReceived(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    if (m_sourceStates[sourceId].dataState == DataState::NO_DATA)
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    if (it->second.dataState == DataState::NO_DATA)
+     {
+-        m_sourceStates[sourceId].dataState = DataState::DATA_RECEIVED;
+-        GST_INFO("FlushAndDataSynchronizer: Data received for source %d", sourceId);
++        it->second.dataState = DataState::DATA_RECEIVED;
++        GST_INFO("data received for source %d", sourceId);
+     }
+ }
+ 
+ void FlushAndDataSynchronizer::notifyDataPushed(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    m_sourceStates[sourceId].dataState = DataState::DATA_PUSHED;
+-    m_sourceStates[sourceId].flushState = FlushState::IDLE;
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    it->second.dataState = DataState::DATA_PUSHED;
++    it->second.flushState = FlushState::IDLE;
+     m_cv.notify_all();
+-    GST_INFO("FlushAndDataSynchronizer: Data pushed for source %d", sourceId);
++    GST_INFO("data pushed for source %d", sourceId);
+ }
+ 
+ void FlushAndDataSynchronizer::waitIfRequired(int32_t sourceId)
+ {
+     std::unique_lock lock(m_mutex);
+-    GST_INFO("FlushAndDataSynchronizer: waitIfRequired enter for source %d", sourceId);
++    GST_INFO("enter for source %d", sourceId);
++    auto it = m_sourceStates.find(sourceId);
++    if (it == m_sourceStates.end()) {
++        GST_WARNING("no source %d", sourceId);
++        return;
++    }
++    it->second.waiting = true;
+     m_cv.wait(lock,
+               [&]()
+               {
+-                  return std::none_of(m_sourceStates.begin(), m_sourceStates.end(),
+-                                      [&](const auto &state)
+-                                      {
+-                                          return (state.first == sourceId &&
+-                                                  state.second.flushState == FlushState::FLUSHING) ||
+-                                                 (state.second.flushState != FlushState::IDLE &&
+-                                                  state.second.dataState == DataState::DATA_RECEIVED);
+-                                      });
++                  return m_closing || std::none_of(m_sourceStates.begin(), m_sourceStates.end(),
++                                                   [&](const auto &state)
++                                                   {
++                                                       return (state.first == sourceId &&
++                                                               state.second.flushState == FlushState::FLUSHING) ||
++                                                              (state.second.flushState != FlushState::IDLE &&
++                                                               state.second.dataState == DataState::DATA_RECEIVED);
++                                                   });
+               });
+-    GST_INFO("FlushAndDataSynchronizer: waitIfRequired exit for source %d", sourceId);
++    it->second.waiting = false;
++    m_cc.notify_all();
++    GST_INFO("exit for source %d", sourceId);
+ }
+ 
+ bool FlushAndDataSynchronizer::isAnySourceFlushing() const
+@@ -98,4 +148,4 @@ bool FlushAndDataSynchronizer::isAnySour
+     std::unique_lock lock(m_mutex);
+     return std::any_of(m_sourceStates.begin(), m_sourceStates.end(),
+                        [](const auto &state) { return state.second.flushState == FlushState::FLUSHING; });
+-}
+\ No newline at end of file
++}
+Index: git/source/FlushAndDataSynchronizer.h
+===================================================================
+--- git.orig/source/FlushAndDataSynchronizer.h
++++ git/source/FlushAndDataSynchronizer.h
+@@ -27,6 +27,7 @@
+ 
+ class FlushAndDataSynchronizer : public IFlushAndDataSynchronizer
+ {
++public:
+     enum class FlushState
+     {
+         IDLE,
+@@ -45,6 +46,7 @@ class FlushAndDataSynchronizer : public
+     {
+         FlushState flushState;
+         DataState dataState;
++        bool waiting;
+     };
+ 
+     struct FlushData
+@@ -55,7 +57,7 @@ class FlushAndDataSynchronizer : public
+ 
+ public:
+     FlushAndDataSynchronizer() = default;
+-    ~FlushAndDataSynchronizer() override = default;
++    ~FlushAndDataSynchronizer() override;
+ 
+     void addSource(int32_t sourceId) override;
+     void removeSource(int32_t sourceId) override;
+@@ -68,8 +70,9 @@ public:
+ 
+ private:
+     mutable std::mutex m_mutex;
+-    std::condition_variable m_cv;
++    std::condition_variable m_cv, m_cc;
+     std::map<int32_t, SourceState> m_sourceStates;
++    bool m_closing = false;
+ };
+ 
+-#endif // FLUSH_AND_DATA_SYNCHRONIZER_H_
+\ No newline at end of file
++#endif // FLUSH_AND_DATA_SYNCHRONIZER_H_
