@@ -1,12 +1,12 @@
 {
   "id": "com.rdkcentral.ytlr-cert-2021",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "versionName": "develop",
   "name": "ytlr-cert-2021",
   "packageType": "application",
   "entryPoint": "https://ytlr-cert.appspot.com/2021/main.html",
   "dependencies": {
-    "com.rdkcentral.wpe": "0.5.0"
+    "com.rdkcentral.wpe": "0.6.0"
   },
   "permissions": [
     "urn:rdk:permission:internet",

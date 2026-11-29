@@ -1,12 +1,12 @@
 {
   "id": "com.rdkcentral.webaudio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "versionName": "develop",
   "name": "webaudio",
   "packageType": "application",
   "entryPoint": "--verbose https://tdktest.rdkcentral.com:8443/tdkservice/fileStore/lightning-apps/webaudio/WebAudioTestDynamic.html",
   "dependencies": {
-    "com.rdkcentral.wpe": "0.5.0"
+    "com.rdkcentral.wpe": "0.6.0"
   },
   "permissions": [
     "urn:rdk:permission:internet",

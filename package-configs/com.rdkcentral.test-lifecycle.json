@@ -1,12 +1,12 @@
 {
   "id": "com.rdkcentral.test-lifecycle",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "versionName": "develop",
   "name": "WPE WebKit LifeCycle Test",
   "packageType": "application",
   "entryPoint": "file:///usr/share/tests/lifecycle.html",
   "dependencies": {
-    "com.rdkcentral.wpe": "0.5.0"
+    "com.rdkcentral.wpe": "0.6.0"
   },
   "permissions": [
     "urn:rdk:permission:internet",
