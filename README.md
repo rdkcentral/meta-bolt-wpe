@@ -1,4 +1,4 @@
-# meta-bolt-youtube
+# meta-bolt-wpe
 
 Bitbake meta layer extending the **bolt** distro with recipes allowing to build WPE WebKit OCI image.
 
