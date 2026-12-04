@@ -1,0 +1,89 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sun, 29 Nov 2026 15:53:33 +0200
+Subject: RDKDEV-1728 add mpeg1, mpeg2 & mp2v handling
+
+---
+ media/server/gstplayer/include/GstMimeMapping.h                              |    5 ++++-
+ media/server/gstplayer/source/CapsBuilder.cpp                                |    5 +++++
+ tests/unittests/media/server/gstplayer/genericPlayer/GstCapabilitiesTest.cpp |    2 ++
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+Index: git/media/server/gstplayer/include/GstMimeMapping.h
+===================================================================
+--- git.orig/media/server/gstplayer/include/GstMimeMapping.h
++++ git/media/server/gstplayer/include/GstMimeMapping.h
+@@ -55,7 +55,8 @@ inline GstCaps *createSimpleCapsFromMime
+          {"audio/b-wav", "audio/b-wav"},        {"audio/x-raw", "audio/x-raw"},
+          {"audio/x-flac", "audio/x-flac"},      {"text/vtt", "application/x-subtitle-vtt"},
+          {"text/ttml", "application/ttml+xml"}, {"text/cc", "subtitle/x-subtitle-cc"},
+-         {"video/x-vp8", "video/x-vp8"},        {"audio/x-vorbis", "audio/x-vorbis"}};
++         {"video/x-vp8", "video/x-vp8"},        {"audio/x-vorbis", "audio/x-vorbis"},
++         {"video/mpeg", "video/mpeg"},          {"videp/mp2v", "video/mpeg"}};
+     auto mimeToMediaTypeIt = mimeToMediaType.find(m_attachedSource.getMimeType());
+     if (mimeToMediaTypeIt != mimeToMediaType.end())
+     {
+@@ -82,6 +83,7 @@ convertFromCapsVectorToMimeSet(const std
+         {{m_gstWrapper->gstCapsFromString("audio/mpeg, mpegversion=(int)4"), {"audio/mp4", "audio/aac", "audio/x-eac3"}},
+          {m_gstWrapper->gstCapsFromString("audio/mpeg, mpegversion=(int)1, layer=(int)3"), {"audio/mp3"}},
+          {m_gstWrapper->gstCapsFromString("audio/x-eac3"), {"audio/x-eac3"}},
++         {m_gstWrapper->gstCapsFromString("audio/x-ac3"), {"audio/x-ac3"}},
+          {m_gstWrapper->gstCapsFromString("audio/b-wav"), {"audio/b-wav"}},
+          {m_gstWrapper->gstCapsFromString("audio/x-raw"), {"audio/x-raw"}},
+          {m_gstWrapper->gstCapsFromString("audio/x-opus"), {"audio/x-opus"}},
+@@ -94,6 +96,8 @@ convertFromCapsVectorToMimeSet(const std
+          {m_gstWrapper->gstCapsFromString("video/x-vp9"), {"video/x-vp9"}},
+          {m_gstWrapper->gstCapsFromString("video/x-vp8"), {"video/x-vp8"}},
+          {m_gstWrapper->gstCapsFromString("video/mpeg, mpegversion=(int)4"), {"video/mp4"}},
++         {m_gstWrapper->gstCapsFromString("video/mpeg, mpegversion=(int)2"), {"video/mpeg", "video/mp2v"}},
++         {m_gstWrapper->gstCapsFromString("video/mpeg, mpegversion=(int)1"), {"video/mpeg"}},
+          {m_gstWrapper->gstCapsFromString("video/x-h264(memory:DMABuf)"), {"video/h264"}},
+          {m_gstWrapper->gstCapsFromString("video/x-h265(memory:DMABuf)"), {"video/h265"}},
+          {m_gstWrapper->gstCapsFromString("video/x-av1(memory:DMABuf)"), {"video/x-av1"}},
+Index: git/media/server/gstplayer/source/CapsBuilder.cpp
+===================================================================
+--- git.orig/media/server/gstplayer/source/CapsBuilder.cpp
++++ git/media/server/gstplayer/source/CapsBuilder.cpp
+@@ -237,6 +237,11 @@ MediaSourceVideoCapsBuilder::MediaSource
+ GstCaps *MediaSourceVideoCapsBuilder::buildCaps()
+ {
+     GstCaps *caps = MediaSourceCapsBuilder::buildCaps();
++    std::string mimeType = m_attachedSource.getMimeType();
++    if (mimeType == "video/mpeg" || mimeType == "video/mp2v") {
++        m_gstWrapper->gstCapsSetSimple(caps, "mpegversion", G_TYPE_INT, 2, nullptr);
++        m_gstWrapper->gstCapsSetSimple(caps, "systemstream", G_TYPE_BOOLEAN, false, nullptr);
++    }
+     if (m_attachedVideoSource.getWidth() != firebolt::rialto::kUndefinedSize)
+         m_gstWrapper->gstCapsSetSimple(caps, "width", G_TYPE_INT, m_attachedVideoSource.getWidth(), nullptr);
+     if (m_attachedVideoSource.getHeight() != firebolt::rialto::kUndefinedSize)
+Index: git/tests/unittests/media/server/gstplayer/genericPlayer/GstCapabilitiesTest.cpp
+===================================================================
+--- git.orig/tests/unittests/media/server/gstplayer/genericPlayer/GstCapabilitiesTest.cpp
++++ git/tests/unittests/media/server/gstplayer/genericPlayer/GstCapabilitiesTest.cpp
+@@ -91,6 +91,8 @@ public:
+                     {"video/x-vp9", {}},
+                     {"video/x-vp8", {}},
+                     {"video/mpeg, mpegversion=(int)4", {}},
++                    {"video/mpeg, mpegversion=(int)2", {}},
++                    {"video/mpeg, mpegversion=(int)1", {}},
+                     {"video/x-h264(memory:DMABuf)", {}},
+                     {"video/x-h265(memory:DMABuf)", {}},
+                     {"video/x-av1(memory:DMABuf)", {}},
+Index: git/media/server/gstplayer/source/GstCapabilities.cpp
+===================================================================
+--- git.orig/media/server/gstplayer/source/GstCapabilities.cpp
++++ git/media/server/gstplayer/source/GstCapabilities.cpp
+@@ -448,6 +448,14 @@ void GstCapabilities::fillSupportedCapab
+                 videoCap.codecCapabilities.av1 = firebolt::rialto::common::Av1CodecCapability{};
+                 videoCap.codecCapabilities.av1->profiles.push_back(profile);
+             }
++            else if (mimeType.find("video/mp2v") != std::string::npos || mimeType == "video/mpeg")
++            {
++                firebolt::rialto::common::Mpeg2Profile profile;
++                profile.type = firebolt::rialto::common::Mpeg2ProfileType::MPEG2_MAIN;
++                profile.maxLevel = firebolt::rialto::common::Mpeg2Level::MPEG2_LEVEL_HIGH;
++                videoCap.codecCapabilities.mpeg2 = firebolt::rialto::common::Mpeg2CodecCapability{};
++                videoCap.codecCapabilities.mpeg2->profiles.push_back(profile);
++            }
+             else
+             {
+                 RIALTO_SERVER_LOG_WARN("Unknown video MIME type '%s', using H.264 as fallback", mimeType.c_str());

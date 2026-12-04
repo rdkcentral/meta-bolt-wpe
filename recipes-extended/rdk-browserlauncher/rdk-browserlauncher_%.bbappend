@@ -2,6 +2,7 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 SRC_URI += "file://wpe-test.sh"
 SRC_URI += "file://0001.prompt_envs_on_set.patch;patchdir=../"
 SRC_URI += "file://0002.RDKEAPPRT-724_more_versatile_options_passing_via_config_file.patch;patchdir=../"
+SRC_URI += "file://0005.RDKDEV-1654_gstreamer_plugins_for_mvt.patch;patchdir=../"
 
 # entservices-runtime develop. Not a tag: it carries the config resilience
 # that patch 0002 used to provide, which 1.2.8 predates.
@@ -31,6 +32,9 @@ RDEPENDS:${PN}:append = " gstreamer1.0-plugins-good-matroska"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-good-wavparse"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-inter"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-videoparsersbad"
+RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-smoothstreaming"
+RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-mpegtsdemux"
+RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-dash"
 
 do_install:append() {
 	install -d ${D}${bindir}

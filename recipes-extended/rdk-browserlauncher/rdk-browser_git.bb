@@ -12,7 +12,7 @@ DEPENDS = "libsoup-3.0 glib-2.0 pkgconfig-native"
 
 inherit cmake
 
-RDEPENDS:${PN} = "rdk-browserlauncher netcat"
+RDEPENDS:${PN} = "rdk-browserlauncher"
 
 do_install() {
 	install -d ${D}${bindir}

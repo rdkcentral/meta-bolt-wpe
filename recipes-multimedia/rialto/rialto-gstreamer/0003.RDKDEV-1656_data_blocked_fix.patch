@@ -1,0 +1,82 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sat, 28 Nov 2026 20:54:33 +0200
+Subject: RDKDEV-1656 prevent data being held back from client side
+
+when handling FLUSH_START / FLUSH_STOP it's up to sink to drop all data
+but here we're dealing in a situation where those events are passed async
+to the server which requests data at it's own leisure. if for any reason
+client declines server request few times in a row server will stop trying
+to pull data.
+
+here it may be webkit side fault but it seems to be possible in seek
+to pass FLUSH_START / FLUSH_STOP cycle without generating a segment event.
+if segment is current and seek contained within it should not be required
+but here the segment will be considered dropped and will block all data
+from being passed to the server.
+
+such validation here is not required and if considered an optimnization quite
+hard to complete and maintain.
+---
+ source/PullModePlaybackDelegate.cpp |   19 ++++++++++++-------
+ 1 file changed, 12 insertions(+), 7 deletions(-)
+
+Index: git/source/PullModePlaybackDelegate.cpp
+===================================================================
+--- git.orig/source/PullModePlaybackDelegate.cpp
++++ git/source/PullModePlaybackDelegate.cpp
+@@ -454,7 +454,6 @@ void PullModePlaybackDelegate::getProper
+ 
+ std::optional<gboolean> PullModePlaybackDelegate::handleQuery(GstQuery *query) const
+ {
+-    GST_DEBUG_OBJECT(m_sink, "handling query '%s'", GST_QUERY_TYPE_NAME(query));
+     switch (GST_QUERY_TYPE(query))
+     {
+     case GST_QUERY_SEEKING:
+@@ -849,26 +848,29 @@ void PullModePlaybackDelegate::startFlus
+         client->getFlushAndDataSynchronizer().waitIfRequired(m_sourceId);
+     }
+     std::lock_guard<std::mutex> lock(m_sinkMutex);
+-    if (!m_isSinkFlushOngoing)
++    GST_INFO_OBJECT(m_sink, "Starting flush: %d, %s",(int32_t)m_sourceId,m_isSinkFlushOngoing?"?during flush?":"no flush");
++    if (!m_isSinkFlushOngoing && (m_sourceId >= 0))
+     {
+-        GST_INFO_OBJECT(m_sink, "Starting flushing");
+         if (m_isEos)
+         {
+             GST_DEBUG_OBJECT(m_sink, "Flush will clear EOS state.");
+             m_isEos = false;
+         }
+         m_isSinkFlushOngoing = true;
+-        m_segmentSet = false;
+         clearBuffersUnlocked();
+     }
+ }
+ 
+ void PullModePlaybackDelegate::stopFlushing(bool resetTime)
+ {
+-    GST_INFO_OBJECT(m_sink, "Stopping flushing");
++    GST_INFO_OBJECT(m_sink, "Stopping flush: %d, %s",(int32_t)m_sourceId,m_isSinkFlushOngoing?"during flush":"?no flush?");
++    if ((m_sourceId < 0) || !m_isSinkFlushOngoing) {
++        return;
++    }
+     flushServer(resetTime);
+     std::lock_guard<std::mutex> lock(m_sinkMutex);
+     m_isSinkFlushOngoing = false;
++    m_segmentSet = false;
+ 
+     if (resetTime)
+     {
+@@ -975,8 +977,11 @@ bool PullModePlaybackDelegate::isEos() c
+ 
+ bool PullModePlaybackDelegate::isReadyToSendData() const
+ {
+-    std::lock_guard<std::mutex> lock(m_sinkMutex);
+-    return m_isEos || m_segmentSet;
++    // from server perspective client is always ready to send data
++    // it is up to server to react flush start/stop events
++    // holding data here when server request it may desynchronize
++    // server/client states.
++    return true;
+ }
+ 
+ void PullModePlaybackDelegate::lostState()

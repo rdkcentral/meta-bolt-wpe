@@ -1,0 +1,56 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sun, 29 Nov 2026 15:53:33 +0200
+Subject: RDKDEV-1656 data blocked fix
+
+problem can occur when server sets NeedData task and pushes events and
+client does two quick seeks. those will produce flushes which will clean
+m_needDataRequestMap for particular sourceId. since push happens from client
+side and only in certain moments there's chance that scheduled request will
+bounce back from cleaned list and client won't have the trigger to push
+the next one. if however response is returned to the server it can produce
+another request which will restore normal NeedData/HaveData loop.
+
+issue is visible when running seek test from dashjs pack in mvt.
+every now and then audio gets set up first and this causes a load from video
+side which in turn delays pushes in audio a little but just enough for
+the flush to block the responses. audio queue in such a situation stays
+full but no further NeedData will come as previous were responses were
+ignored.
+
+this in turn poses a curious problem - whether client should cut those
+responses at all. since it's server state that decides it would be more
+stable to keep request validity solely on the server side and if there was
+a need to purge a request or a whole set of requests to do it from server
+side. otherwise it's client that assumes no process will be broken if
+responses are held back and since server manages it state on itself it would
+need to implement exact same logic and break any pending activities in case
+client decides to whithold them. 
+
+---
+ media/client/main/source/MediaPipeline.cpp |   13 -------------
+ 1 file changed, 13 deletions(-)
+
+Index: git/media/client/main/source/MediaPipeline.cpp
+===================================================================
+--- git.orig/media/client/main/source/MediaPipeline.cpp
++++ git/media/client/main/source/MediaPipeline.cpp
+@@ -576,19 +576,6 @@ bool MediaPipeline::flush(int32_t source
+         m_attachedSources.setFlushing(sourceId, true);
+     }
+ 
+-    // Clear all need datas for flushed source
+-    std::lock_guard<std::mutex> lock{m_needDataRequestMapMutex};
+-    for (auto it = m_needDataRequestMap.begin(); it != m_needDataRequestMap.end();)
+-    {
+-        if (it->second->sourceId == sourceId)
+-        {
+-            it = m_needDataRequestMap.erase(it);
+-        }
+-        else
+-        {
+-            ++it;
+-        }
+-    }
+     return true;
+ }
+ 

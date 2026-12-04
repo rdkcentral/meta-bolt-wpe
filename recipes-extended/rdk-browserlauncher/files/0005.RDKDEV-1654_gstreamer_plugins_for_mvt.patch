@@ -1,0 +1,14 @@
+Index: git/BrowserLauncher/src/wpewebkit/wpewebkitconfig.cpp
+===================================================================
+--- git.orig/BrowserLauncher/src/wpewebkit/wpewebkitconfig.cpp
++++ git/BrowserLauncher/src/wpewebkit/wpewebkitconfig.cpp
+@@ -412,6 +412,9 @@ bool WpeWebKitConfig::setRialtoEnvironme
+         "libgstgio.so",
+         "libgstinterleave.so",
+         "libgstlibav.so",
++        "libgstsmoothstreaming.so",
++        "libgstmpegtsdemux.so",
++        "libgstdash.so",
+     };
+ 
+     for (const std::string &pluginFileName : plugins)
