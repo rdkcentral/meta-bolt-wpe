@@ -24,7 +24,8 @@
     "urn:rdk:config:overrides": {
       "application": {
         "envs": {
-          "WEBKIT_INSPECTOR_HTTP_SERVER": "0.0.0.0:12346"
+          "WEBKIT_INSPECTOR_HTTP_SERVER": "0.0.0.0:12346",
+          "WEBKIT_GST_ENABLE_DASH_SUPPORT": "1"
         }
       }
     }
