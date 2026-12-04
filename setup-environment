@@ -21,8 +21,9 @@ test -f .env && source $_
 
 META_ROOT=$(readlink -m "$(dirname "${BASH_SOURCE[0]}")")
 SETUP_SCRIPT=deps/bolt/setup-environment
+CLANG_LAYER=${META_ROOT}/deps/meta-clang
 
-if [ ! -f ${SETUP_SCRIPT} ]; then
+if [ ! -f ${SETUP_SCRIPT} ] || [ ! -f ${CLANG_LAYER}/conf/layer.conf ]; then
   ${META_ROOT}/repo-sync
 fi
 
@@ -38,5 +39,11 @@ if [[ -n "${BUILDDIR}" && "$(pwd)" == "$(readlink -m ${BUILDDIR})" ]]; then
   if [ ! -f conf/${DIR_FILE} ]; then
     echo "BBLAYERS:append = \" ${META_ROOT}\"" >> conf/bblayers.conf
     echo ${META_ROOT} > conf/${DIR_FILE}
+  fi
+
+  CLANG_DIR_FILE=$(basename ${CLANG_LAYER}).done
+  if [ ! -f conf/${CLANG_DIR_FILE} ]; then
+    echo "BBLAYERS:append = \" ${CLANG_LAYER}\"" >> conf/bblayers.conf
+    echo ${CLANG_LAYER} > conf/${CLANG_DIR_FILE}
   fi
 fi
