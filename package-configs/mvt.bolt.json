@@ -1,6 +1,6 @@
 {
   "config": "com.rdkcentral.mvt.json",
-  "direct": {
-    "empty": true
+  "bitbake": {
+    "image": "extracodecs-bolt-image"
   }
 }

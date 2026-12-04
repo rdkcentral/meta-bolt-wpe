@@ -1,0 +1,30 @@
+{
+  "id": "com.rdkcentral.fireboltwebcert",
+  "version": "0.6.0",
+  "versionName": "develop",
+  "name": "FireboltWebCert",
+  "packageType": "application",
+  "entryPoint": "https://rdkcentral.github.io/firebolt-js-client/firebolt-cert-app.html",
+  "dependencies": {
+    "com.rdkcentral.wpe": "0.6.0"
+  },
+  "permissions": [
+    "urn:rdk:permission:internet",
+    "urn:rdk:permission:firebolt"
+  ],
+  "configuration": {
+    "urn:rdk:config:network": [{
+      "name": "wpe-inspector",
+      "port": 12346,
+      "protocol": "tcp",
+      "type": "public"
+    }],
+    "urn:rdk:config:overrides": {
+      "application": {
+        "envs": {
+          "WEBKIT_INSPECTOR_HTTP_SERVER": "0.0.0.0:12346"
+        }
+      }
+    }
+  }
+}

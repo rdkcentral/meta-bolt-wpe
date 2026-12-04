@@ -14,11 +14,8 @@ INSECURE="--disableWebSecurity=true"
 COMWEBGL="--enableNonCompositedWebGL=true"
 PARAMS=""
 URL=""
-CONFIG_PATH="/tmp/rdk.config"
-INSPECTOR_PORT="12345"
-INSPECTOR_PORT_TRIES="16"
 
-OPTIONS=$(getopt -o lvdh -l lightning,verbose,dev,help -n "$0" -- $@)
+OPTIONS=$(getopt -o ldvh -l lightning,dev,verbose,help -n "$0" -- $@)
 
 # If getopt fails, exit with an error
 if [ $? -ne 0 ]; then
@@ -37,20 +34,7 @@ usage() {
     echo "options:"
     echo "    -h, --help      - show this message & exit"
     echo "    -l, --lightning - run as lightning app (html app is default)"
-    echo "    -d, --dev       - adds inspector on port 12345"
     echo "    -v, --verbose   - enables webkit native & webkit gstreamer logs"
-}
-
-updatePort() {
-    for port in $(seq ${INSPECTOR_PORT} $((${INSPECTOR_PORT}+${INSPECTOR_PORT_TRIES}))); do
-        if netcat -z 127.0.0.1 ${port}; then
-            echo "inspector port ${port} taken!"
-        else
-            echo "inspector port set to ${port}"
-            INSPECTOR_PORT="${port}"
-            break;
-        fi
-    done
 }
 
 updateParams() {
@@ -71,10 +55,22 @@ while true; do
             shift
             ;;
         -d|--dev)
-            updatePort
-            updateParams "${INSECURE}"
-            export WEBKIT_INSPECTOR_HTTP_SERVER="0.0.0.0:${INSPECTOR_PORT}"
-            shift
+            echo 'ERROR
+due to network hardening --dev is no longer supported
+now you need to pick a port (mind collisions!) and
+pass it explicitely to be open (1) and used (2) with:
+  "configuration": {
+    "urn:rdk:config:network": [{
+      "name": "wpe-inspector",
+      "port": 12346,
+      "protocol": "tcp",
+      "type": "public"
+    }],
+    "urn:rdk:config:env": {
+      "WEBKIT_INSPECTOR_HTTP_SERVER": "0.0.0.0:12346"
+    }
+  }'
+            exit -2
             ;;
         -h|--help)
             usage
@@ -101,14 +97,10 @@ if [ "$(echo ${URL} | cut -c -7)" = "file://" ]; then
     updateParams "${INSECURE}"
 fi
 
-if [ -n "${APP_CONFIG_OVERRIDES_JSON}" ]; then
-    echo "{\"configuration\":${APP_CONFIG_OVERRIDES_JSON}}" > "${CONFIG_PATH}"
-    updateParams "--config=${CONFIG_PATH}"
-fi
-
 export WEBKIT_GST_QUIRKS="rialto"
 export WEBKIT_GST_HOLE_PUNCH_QUIRK="rialto"
 export WEBKIT_GST_ENABLE_AUDIO_MIXER="1"
 
 cd /usr/libexec/rdk-browserlauncher/
 exec ./BrowserLauncher ${PARAMS} --url "${URL}"
+
