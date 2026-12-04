@@ -1,0 +1,25 @@
+From: Michał Kubiak <michal_kubiak@comcast.com>
+Date: Sat, 28 Nov 2026 20:54:33 +0200
+Subject: RDKDEV-1656 fallback position
+
+Change allows taking time from the container when neither video nor audio
+provides it. Some containers (like isomp4) do have it and this helps
+assuring webkit that stream is actually playing.
+
+---
+ source/PullModePlaybackDelegate.cpp |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+Index: git/source/PullModePlaybackDelegate.cpp
+===================================================================
+--- git.orig/source/PullModePlaybackDelegate.cpp
++++ git/source/PullModePlaybackDelegate.cpp
+@@ -493,7 +493,7 @@ std::optional<gboolean> PullModePlayback
+             GST_DEBUG_OBJECT(m_sink, "Queried position is %" GST_TIME_FORMAT, GST_TIME_ARGS(position));
+             if (position < 0)
+             {
+-                return FALSE;
++                return std::nullopt;
+             }
+ 
+             gst_query_set_position(query, fmt, position);
