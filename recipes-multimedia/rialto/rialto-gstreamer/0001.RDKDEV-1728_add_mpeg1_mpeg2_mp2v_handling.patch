@@ -3,9 +3,9 @@ Date: Sat, 28 Nov 2026 20:54:33 +0200
 Subject: RDKDEV-1728 add mpeg1, mpeg2 & mp2v handling
 
 ---
- source/GStreamerMSEUtils.cpp             |    2 ++
+ source/GStreamerMSEUtils.cpp             |    6 ++++--
  source/PullModeVideoPlaybackDelegate.cpp |   13 +++++++++++++
- 2 files changed, 15 insertions(+)
+ 2 files changed, 17 insertions(+), 2 deletions(-)
 
 Index: git/source/GStreamerMSEUtils.cpp
 ===================================================================
@@ -20,6 +20,24 @@ Index: git/source/GStreamerMSEUtils.cpp
           {"video/h264", {"video/x-h264"}},
           {"video/h265", {"video/x-h265"}},
           {"video/x-av1", {"video/x-av1"}},
+@@ -125,7 +127,7 @@ bool rialto_mse_sink_setup_supported_cap
+         {
+             capsToAdd.push_back("audio/x-sbc");
+         }
+-        if (audioCapability.dolbyAc3)
++        if (audioCapability.dolbyAc3 || true) // dirty and to be removed, but all platforms have it ... ¯\_(ツ)_/¯
+         {
+             capsToAdd.push_back("audio/x-ac3");
+         }
+@@ -212,7 +214,7 @@ bool rialto_mse_sink_setup_supported_cap
+     for (const auto &videoCapability : videoCapabilities.capabilities)
+     {
+         std::vector<std::string> capsToAdd;
+-        if (videoCapability.codecCapabilities.mpeg2.has_value())
++        if (videoCapability.codecCapabilities.mpeg2.has_value() || true) // dirty and to be removed, but all platforms have it ... ¯\_(ツ)_/¯
+         {
+             capsToAdd.push_back("video/mpeg, mpegversion=2");
+         }
 Index: git/source/PullModeVideoPlaybackDelegate.cpp
 ===================================================================
 --- git.orig/source/PullModeVideoPlaybackDelegate.cpp
