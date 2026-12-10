@@ -10,6 +10,8 @@ IMAGE_INSTALL += "ca-certificates-trust-store"
 # packages cannot be dropped: build-time postinsts need them, and those have run
 # by the time ROOTFS_POSTPROCESS_COMMAND executes. Set to "" to keep them.
 WPE_IMAGE_UNUSED_TOOLS ?= " \
+    ${bindir}/TTSAPITest \
+    ${bindir}/TTSMultiClientTest \
     ${bindir}/fc-cache \
     ${bindir}/fc-cat \
     ${bindir}/fc-conflist \
@@ -19,6 +21,7 @@ WPE_IMAGE_UNUSED_TOOLS ?= " \
     ${bindir}/fc-query \
     ${bindir}/fc-scan \
     ${bindir}/fc-validate \
+    ${bindir}/gamepad_test \
     ${bindir}/mpicalc \
     ${bindir}/openssl \
     ${bindir}/update-mime-database \
