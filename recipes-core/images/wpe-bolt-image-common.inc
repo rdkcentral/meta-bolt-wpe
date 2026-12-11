@@ -62,6 +62,7 @@ remove_unused_tools() {
 # fontconfig parses only conf.d, so conf.avail is pruned rather than listed.
 remove_unused_fontconfig_conf() {
     for conf in ${IMAGE_ROOTFS}${datadir}/fontconfig/conf.avail/*.conf; do
-        [ -e "${IMAGE_ROOTFS}${sysconfdir}/fonts/conf.d/$(basename "$conf")" ] || rm -f "$conf"
+        active="${IMAGE_ROOTFS}${sysconfdir}/fonts/conf.d/$(basename "$conf")"
+        [ -e "$active" ] || [ -L "$active" ] || rm -f "$conf"
     done
 }
