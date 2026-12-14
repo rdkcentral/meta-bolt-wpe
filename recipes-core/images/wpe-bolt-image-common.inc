@@ -1,6 +1,16 @@
 inherit base-bolt-image
 
 IMAGE_INSTALL += "liberation-fonts"
+IMAGE_INSTALL += "ttf-dejavu-sans"
+IMAGE_INSTALL += "ttf-dejavu-sans-mono"
+IMAGE_INSTALL += "ttf-dejavu-sans-condensed"
+IMAGE_INSTALL += "ttf-dejavu-serif"
+IMAGE_INSTALL += "ttf-dejavu-serif-condensed"
+IMAGE_INSTALL += "ttf-dejavu-mathtexgyre"
+IMAGE_INSTALL += "ttf-dejavu-common"
+IMAGE_INSTALL += "ttf-noto-sans-serif-sans"
+IMAGE_INSTALL += "ttf-noto-sans-serif-serif"
+IMAGE_INSTALL += "ttf-noto-sans-serif-common"
 IMAGE_INSTALL += "wpe-backend-rdk-platform-plugin"
 IMAGE_INSTALL += "glib-networking"
 IMAGE_INSTALL += "ca-certificates"
