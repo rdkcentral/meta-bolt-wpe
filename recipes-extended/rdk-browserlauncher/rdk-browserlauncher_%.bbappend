@@ -3,6 +3,7 @@ SRC_URI += "file://wpe-test.sh"
 SRC_URI += "file://0001.prompt_envs_on_set.patch;patchdir=../"
 SRC_URI += "file://0002.RDKEAPPRT-724_more_versatile_options_passing_via_config_file.patch;patchdir=../"
 SRC_URI += "file://0005.RDKDEV-1654_gstreamer_plugins_for_mvt.patch;patchdir=../"
+SRC_URI += "file://0006.RDKDEV-1925_customize_memory_limits_by_env.patch;patchdir=../"
 
 # entservices-runtime develop. Not a tag: it carries the config resilience
 # that patch 0002 used to provide, which 1.2.8 predates.
