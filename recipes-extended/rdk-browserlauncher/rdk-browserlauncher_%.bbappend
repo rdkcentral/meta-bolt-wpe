@@ -32,7 +32,6 @@ RDEPENDS:${PN}:append = " gstreamer1.0-plugins-good-matroska"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-good-wavparse"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-inter"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-videoparsersbad"
-RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-smoothstreaming"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-mpegtsdemux"
 RDEPENDS:${PN}:append = " gstreamer1.0-plugins-bad-dash"
 
